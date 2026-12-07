@@ -1,0 +1,92 @@
+{
+  "2024001": {
+    "nisn": "0081234501",
+    "nama": "Ahmad Fauzan Pratama",
+    "kelas": "X-IPA-1",
+    "jk": "L",
+    "sakit": 0,
+    "izin": 0,
+    "alpha": 0
+  },
+  "2024002": {
+    "nisn": "0081234502",
+    "nama": "Bunga Citra Lestari",
+    "kelas": "X-IPA-1",
+    "jk": "P",
+    "sakit": 1,
+    "izin": 0,
+    "alpha": 0
+  },
+  "2024003": {
+    "nisn": "0081234503",
+    "nama": "Candra Wijaya Kusuma",
+    "kelas": "X-IPA-1",
+    "jk": "L",
+    "sakit": 0,
+    "izin": 1,
+    "alpha": 1
+  },
+  "2024004": {
+    "nisn": "0081234504",
+    "nama": "Dina Marlina Putri",
+    "kelas": "X-IPA-1",
+    "jk": "P",
+    "sakit": 0,
+    "izin": 0,
+    "alpha": 0
+  },
+  "2024005": {
+    "nisn": "0081234505",
+    "nama": "Eko Saputra",
+    "kelas": "X-IPA-2",
+    "jk": "L",
+    "sakit": 1,
+    "izin": 1,
+    "alpha": 0
+  },
+  "2024006": {
+    "nisn": "0081234506",
+    "nama": "Fitriani Rahmawati",
+    "kelas": "X-IPA-2",
+    "jk": "P",
+    "sakit": 0,
+    "izin": 0,
+    "alpha": 0
+  },
+  "2024007": {
+    "nisn": "0081234507",
+    "nama": "Galih Rakasiwi",
+    "kelas": "X-IPA-2",
+    "jk": "L",
+    "sakit": 1,
+    "izin": 0,
+    "alpha": 1
+  },
+  "2024008": {
+    "nisn": "0081234508",
+    "nama": "Hana Pertiwi",
+    "kelas": "X-IPA-2",
+    "jk": "P",
+    "sakit": 1,
+    "izin": 0,
+    "alpha": 0
+  },
+  "2024009": {
+    "nisn": "0081234509",
+    "nama": "Irfan Hakim",
+    "kelas": "X-IPA-3",
+    "jk": "L",
+    "sakit": 0,
+    "izin": 0,
+    "alpha": 0
+  },
+  "2024010": {
+    "nisn": "0081234510",
+    "nama": "Jasmine Nur Azizah",
+    "kelas": "X-IPA-3",
+    "jk": "P",
+    "sakit": 0,
+    "izin": 1,
+    "alpha": 0
+  }
+}
