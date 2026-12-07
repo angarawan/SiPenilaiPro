@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SiNilai Pro">
+    <title>SiNilai Pro - Penyesuaian Nilai & Rapor Berbasis Kehadiran</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js untuk Dasbor Interaktif -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (XLSX) untuk Ekspor/Impor Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- jsPDF & jsPDF-AutoTable untuk Ekspor PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar untuk tabel lebar */
+        .table-container::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Modal Ringkasan Siswa -->
+    <div id="student-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden border border-slate-200 transform transition-all">
+            <div class="px-6 py-4 bg-indigo-600 text-white flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="user-check" class="w-5 h-5"></i>
+                    <h3 class="font-semibold text-lg">Laporan Ringkasan & Transparansi Nilai Siswa</h3>
+                </div>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="modal-content" class="p-6 max-h-[80vh] overflow-y-auto space-y-6">
+                <!-- Konten diisi dinamis lewat JS -->
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+                <button onclick="closeModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-xl transition">Tutup</button>
+                <button id="btn-export-single-pdf" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl flex items-center gap-2 transition shadow-sm">
+                    <i data-lucide="file-text" class="w-4 h-4"></i> Cetak Rapor Siswa (PDF)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Integrasi GitHub & Instalasi Aplikasi -->
+    <div id="github-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden border border-slate-200 transform transition-all">
+            <div class="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="github" class="w-5 h-5 text-indigo-400"></i>
+                    <h3 class="font-semibold text-base">Integrasi Repository GitHub & Mode Aplikasi</h3>
+                </div>
+                <button onclick="closeGithubModal()" class="text-white/80 hover:text-white p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto text-sm">
+                <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 leading-relaxed">
+                    <strong>Siap Hosting di GitHub Pages:</strong> File tunggal <code>index.html</code> ini sudah dilengkapi konfigurasi <em>Progressive Web App (PWA)</em> sehingga saat dibuka dari link GitHub Pages Anda, tampilan akan bersih layaknya aplikasi native dan dapat diinstal ke layar utama HP/Desktop.
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL Raw JSON Database Absensi GitHub (Opsional)</label>
+                        <input type="url" id="gh-attendance-url" placeholder="https://raw.githubusercontent.com/username/repo/main/absensi.json" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500">
+                        <p class="text-[11px] text-slate-400 mt-1">Format JSON: <code>{"2024001": {"sakit": 0, "izin": 1, "alpha": 0}, ...}</code></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL Raw JSON/CSV Data Nilai Siswa GitHub (Opsional)</label>
+                        <input type="url" id="gh-grades-url" placeholder="https://raw.githubusercontent.com/username/repo/main/nilai.json" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500">
+                        <p class="text-[11px] text-slate-400 mt-1">Otomatis dimuat setiap kali aplikasi dibuka jika URL diisi.</p>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <button onclick="downloadGitHubTemplates()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-xl flex items-center gap-1.5 transition">
+                        <i data-lucide="code" class="w-4 h-4 text-indigo-600"></i> Unduh Contoh File JSON GitHub
+                    </button>
+                    <button onclick="saveAndSyncGitHub()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="cloud-download" class="w-4 h-4"></i> Simpan & Sinkronkan GitHub
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Integrasi Google Spreadsheet -->
+    <div id="gsheet-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden border border-slate-200 transform transition-all">
+            <div class="px-6 py-4 bg-emerald-700 text-white flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="table" class="w-5 h-5 text-emerald-200"></i>
+                    <h3 class="font-semibold text-base">Integrasi & Simpan Otomatis ke Google Spreadsheet</h3>
+                </div>
+                <button onclick="closeGSheetModal()" class="text-white/80 hover:text-white p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-sm">
+                <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 leading-relaxed">
+                    <strong>Cara Menghubungkan Google Spreadsheet:</strong><br>
+                    1. Buka <b>Google Spreadsheet</b> Anda &rarr; klik menu <b>Ekstensi (Extensions) &rarr; Apps Script</b>.<br>
+                    2. Hapus kode lama, tempel kode script di bawah, lalu klik <b>Terapkan (Deploy) &rarr; Deployment Baru &rarr; Aplikasi Web</b> (Akses: <i>Siapa saja / Anyone</i>).<br>
+                    3. Salin <b>URL Aplikasi Web</b> yang muncul ke kolom di bawah ini.
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Web App Google Apps Script (Untuk Simpan & Tarik Data)</label>
+                    <input type="url" id="gsheet-webhook-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-emerald-600">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-xs font-semibold text-slate-700">Kode Google Apps Script (Salin ke Spreadsheet Anda)</label>
+                        <button onclick="copyAppsScriptCode()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-medium rounded-lg flex items-center gap-1 transition">
+                            <i data-lucide="copy" class="w-3 h-3"></i> Salin Kode Script
+                        </button>
+                    </div>
+                    <textarea id="apps-script-code" readonly rows="7" class="w-full p-3 bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-xl border border-slate-700 focus:outline-none">function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Hasil_Rapor") || ss.insertSheet("Hasil_Rapor");
+  var data = JSON.parse(e.postData.contents);
+  sheet.clear();
+  if (data.rows && data.rows.length > 0) {
+    sheet.getRange(1, 1, data.rows.length, data.rows[0].length).setValues(data.rows);
+  }
+  return ContentService.createTextOutput(JSON.stringify({status: "success"})).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Hasil_Rapor");
+  if (!sheet) return ContentService.createTextOutput("[]").setMimeType(ContentService.MimeType.JSON);
+  var values = sheet.getDataRange().getValues();
+  return ContentService.createTextOutput(JSON.stringify(values)).setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <button onclick="saveGSheetConfig()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+                        Simpan URL Saja
+                    </button>
+                    <button onclick="pushToGoogleSheet()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="send" class="w-4 h-4"></i> Simpan & Kirim Data ke Spreadsheet Sekarang
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 leading-tight">SiNilai <span class="text-indigo-600">Pro</span></h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Sistem Konversi Nilai Otomatis Berbasis Integrasi Absensi</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Status Sinkronisasi Database Absensi -->
+                <div class="hidden md:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full text-xs font-medium text-emerald-700">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="db-status-label">DB Absensi Terhubung</span>
+                </div>
+
+                <button id="btn-install-app" onclick="installPWAApp()" class="hidden px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium rounded-xl flex items-center gap-1.5 shadow-sm transition" title="Instal sebagai Aplikasi">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Instal App</span>
+                </button>
+
+                <button onclick="openGSheetModal()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium rounded-xl flex items-center gap-1.5 shadow-sm transition" title="Simpan ke Google Spreadsheet">
+                    <i data-lucide="table" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Spreadsheet</span>
+                </button>
+
+                <button onclick="openGithubModal()" class="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium rounded-xl flex items-center gap-1.5 transition" title="Pengaturan Integrasi GitHub">
+                    <i data-lucide="github" class="w-4 h-4 text-indigo-300"></i>
+                    <span class="hidden sm:inline">GitHub Sync</span>
+                </button>
+
+                <button onclick="syncAttendanceDB()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-1.5 transition" title="Tarik ulang data dari database absensi">
+                    <i data-lucide="refresh-cw" class="w-4 h-4 text-indigo-600" id="sync-icon"></i>
+                    <span class="hidden sm:inline">Sinkronisasi</span>
+                </button>
+
+                <button onclick="downloadTemplateExcel()" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-medium rounded-xl flex items-center gap-1.5 transition">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Template Excel</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Panel Kontrol Atas: Upload Nilai & Formula Pembobotan Transparan -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Kartu 1: Upload Data Nilai Mentah & Integrasi -->
+            <div class="lg:col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-semibold text-base text-slate-900 flex items-center gap-2">
+                            <i data-lucide="upload-cloud" class="w-5 h-5 text-indigo-600"></i>
+                            1. Unggah Nilai Mentah (TP 1-4 & SAS)
+                        </h2>
+                        <span class="text-xs px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg font-medium">.XLSX / .CSV</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                        Unggah file Excel nilai mentah siswa. Sistem akan otomatis mencocokkan <b>NIS/NISN</b> dengan <b>Database Absensi</b> dan menerapkan konversi nilai berbobot.
+                    </p>
+
+                    <!-- Area Dropzone -->
+                    <label for="excel-upload" class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/40 hover:bg-indigo-50/80 rounded-xl cursor-pointer transition p-4 text-center">
+                        <i data-lucide="file-spreadsheet" class="w-8 h-8 text-indigo-500 mb-2"></i>
+                        <p class="text-sm font-medium text-slate-700">Klik untuk pilih file atau seret ke sini</p>
+                        <p class="text-xs text-slate-400 mt-1">Otomatis menggabungkan TP1, TP2, TP3, TP4, SAS & Kehadiran</p>
+                        <input id="excel-upload" type="file" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event)" />
+                    </label>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>Data aktif: <strong id="total-students-badge" class="text-slate-800">0 Siswa</strong></span>
+                    <button onclick="resetToSampleData()" class="text-indigo-600 hover:underline font-medium">Muat Ulang Data Contoh</button>
+                </div>
+            </div>
+
+            <!-- Kartu 2: Konfigurasi Formula Pembobotan Transparan -->
+            <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 class="font-semibold text-base text-slate-900 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-5 h-5 text-indigo-600"></i>
+                        2. Formula Pembobotan & Konversi Kehadiran (Transparan)
+                    </h2>
+                    <span class="text-xs px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg font-medium">Live Calculation</span>
+                </div>
+
+                <!-- Grid Slider Pengaturan Bobot -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                    <!-- Bobot Rata-rata TP -->
+                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between text-xs font-medium mb-1.5">
+                            <span class="text-slate-600">Bobot Rata-rata TP</span>
+                            <span id="val-w-tp" class="text-indigo-600 font-bold">50%</span>
+                        </div>
+                        <input type="range" id="weight-tp" min="10" max="80" value="50" class="w-full accent-indigo-600 cursor-pointer" oninput="updateWeights('tp')">
+                        <p class="text-[11px] text-slate-400 mt-1">Kontribusi TP 1 - TP 4</p>
+                    </div>
+
+                    <!-- Bobot SAS -->
+                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between text-xs font-medium mb-1.5">
+                            <span class="text-slate-600">Bobot Nilai SAS</span>
+                            <span id="val-w-sas" class="text-indigo-600 font-bold">30%</span>
+                        </div>
+                        <input type="range" id="weight-sas" min="10" max="80" value="30" class="w-full accent-indigo-600 cursor-pointer" oninput="updateWeights('sas')">
+                        <p class="text-[11px] text-slate-400 mt-1">Sumatif Akhir Semester</p>
+                    </div>
+
+                    <!-- Bobot Kehadiran -->
+                    <div class="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200">
+                        <div class="flex justify-between text-xs font-medium mb-1.5">
+                            <span class="text-emerald-800">Bobot Kehadiran</span>
+                            <span id="val-w-att" class="text-emerald-700 font-bold">20%</span>
+                        </div>
+                        <input type="range" id="weight-att" min="0" max="50" value="20" class="w-full accent-emerald-600 cursor-pointer" oninput="updateWeights('att')">
+                        <p class="text-[11px] text-emerald-600 mt-1">Insentif siswa rajin</p>
+                    </div>
+                </div>
+
+                <!-- Pengaturan Tambahan & Penjelasan Rumus -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-900 text-slate-200 p-3.5 rounded-xl text-xs">
+                    <div class="sm:col-span-4 flex items-center justify-between sm:justify-start gap-2 border-b sm:border-b-0 sm:border-r border-slate-700 pb-2 sm:pb-0 sm:pr-3">
+                        <label for="max-days" class="text-slate-400 whitespace-nowrap">Hari Efektif:</label>
+                        <input type="number" id="max-days" value="100" min="1" max="365" onchange="recalculateAll()" class="w-16 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1 text-white font-semibold text-center focus:outline-none focus:border-indigo-400">
+                        <span class="text-slate-400">Hari</span>
+                    </div>
+                    <div class="sm:col-span-8 font-mono text-[11px] leading-relaxed text-indigo-200">
+                        <span class="text-slate-400 font-sans font-semibold">Rumus Nilai Rapor & Konversi (Bulat Penuh, Kosong 40-80):</span><br>
+                        <span id="formula-preview">Rapor = Round((Rata2_TP + Nilai_SAS) / 2) | Kosong = 40 + (Hadir% × 40) | Alpha &gt; 2 = Nilai Terendah</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dasbor KPI & Analitik Interaktif -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+                    <i data-lucide="award" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Rata-rata Nilai Rapor</p>
+                    <h3 id="kpi-avg-rapor" class="text-xl sm:text-2xl font-bold text-slate-900">0.0</h3>
+                    <p id="kpi-boost-info" class="text-[11px] text-emerald-600 font-medium">+0.0 efek kehadiran</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                    <i data-lucide="calendar-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Rata-rata Kehadiran</p>
+                    <h3 id="kpi-avg-att" class="text-xl sm:text-2xl font-bold text-slate-900">0%</h3>
+                    <p id="kpi-perfect-att" class="text-[11px] text-slate-500">0 siswa hadir 100%</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                <div class="p-3 bg-sky-50 text-sky-600 rounded-xl">
+                    <i data-lucide="trending-up" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">TP Tertinggi Dominan (T)</p>
+                    <h3 id="kpi-top-tp" class="text-xl sm:text-2xl font-bold text-slate-900">-</h3>
+                    <p class="text-[11px] text-slate-500">Capaian tertinggi siswa</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+                    <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">TP Perlu Bimbingan (R)</p>
+                    <h3 id="kpi-low-tp" class="text-xl sm:text-2xl font-bold text-slate-900">-</h3>
+                    <p class="text-[11px] text-slate-500">Capaian terendah siswa</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grafik Visualisasi Interaktif (Collapsible / Toggleable) -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="font-semibold text-base text-slate-900">Analisis Korelasi Kehadiran vs Konversi Nilai Rapor</h3>
+                    <p class="text-xs text-slate-500">Membandingkan nilai akademik murni dengan nilai rapor akhir setelah pembobotan kehadiran</p>
+                </div>
+                <button onclick="toggleChart()" id="btn-toggle-chart" class="text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+                    Sembunyikan Grafik
+                </button>
+            </div>
+            <div id="chart-wrapper" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 h-64">
+                    <canvas id="gradeComparisonChart"></canvas>
+                </div>
+                <div class="h-64 flex flex-col justify-center">
+                    <canvas id="tpDistributionChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabel Utama Laporan Nilai & Ekspor -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Toolbar Tabel -->
+            <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Pencarian -->
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-input" placeholder="Cari Nama / NIS / NISN..." onkeyup="filterTable()" class="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-500 w-full sm:w-64">
+                    </div>
+
+                    <!-- Filter Kelas -->
+                    <select id="filter-class" onchange="filterTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-indigo-500">
+                        <option value="ALL">Semua Kelas</option>
+                    </select>
+
+                    <!-- Filter Kehadiran -->
+                    <select id="filter-attendance" onchange="filterTable()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-indigo-500">
+                        <option value="ALL">Semua Kehadiran</option>
+                        <option value="PERFECT">Hadir 100% (Rajin)</option>
+                        <option value="ABSENT">Pernah Tidak Hadir (&lt;100%)</option>
+                    </select>
+                </div>
+
+                <!-- Tombol Ekspor Otomatis Excel & PDF -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="pushToGoogleSheet()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-xl flex items-center gap-2 shadow-sm transition" title="Kirim dan simpan langsung ke Google Spreadsheet">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                        Simpan ke Spreadsheet
+                    </button>
+                    <button onclick="exportToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        Ekspor Excel (.xlsx)
+                    </button>
+                    <button onclick="exportToPDF()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-xl flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        Ekspor PDF (.pdf)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Keterangan Format Kolom -->
+            <div class="px-5 py-2.5 bg-indigo-50/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span class="font-semibold text-indigo-900">Keterangan Tingkat Ketercapaian TP:</span>
+                    <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 bg-rose-100 text-rose-700 font-bold rounded">R</span> = Nilai TP Paling Kecil (Rendah)</span>
+                    <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 bg-emerald-100 text-emerald-700 font-bold rounded">T</span> = Nilai TP Paling Besar (Tinggi)</span>
+                    <span class="inline-flex items-center gap-1 text-slate-700">| <b>Potongan Absen:</b> Sakit -5%, Izin -10%, Alpha -15%</span>
+                </div>
+                <span class="text-slate-500 italic">*Klik baris siswa untuk rincian Praktek, Formatif & potongan absen</span>
+            </div>
+
+            <!-- Container Tabel Responsif -->
+            <div class="overflow-x-auto table-container">
+                <table class="w-full text-left border-collapse whitespace-nowrap" id="grades-table">
+                    <thead>
+                        <tr class="bg-slate-100/80 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center">No</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200">NIS</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200">NISN</th>
+                            <th rowspan="2" class="py-3 px-4 font-semibold border-r border-slate-200">Nama Siswa</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center">Kelas</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center">JK</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center bg-emerald-50/70 text-emerald-900">Total Kehadiran<br><span class="text-[10px] font-normal normal-case">(S: -5%, I: -10%, A: -15%)</span></th>
+                            <th colspan="3" class="py-2 px-2 font-semibold border-b border-r border-slate-200 text-center bg-indigo-50/60 text-indigo-900">TP 1</th>
+                            <th colspan="3" class="py-2 px-2 font-semibold border-b border-r border-slate-200 text-center bg-indigo-50/30 text-indigo-900">TP 2</th>
+                            <th colspan="3" class="py-2 px-2 font-semibold border-b border-r border-slate-200 text-center bg-indigo-50/60 text-indigo-900">TP 3</th>
+                            <th colspan="3" class="py-2 px-2 font-semibold border-b border-r border-slate-200 text-center bg-indigo-50/30 text-indigo-900">TP 4</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center">Rata2 TP</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center">Nilai SAS</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold border-r border-slate-200 text-center bg-indigo-600 text-white">Nilai Rapor</th>
+                            <th colspan="4" class="py-2 px-3 font-semibold border-b border-r border-slate-200 text-center bg-amber-50/70 text-amber-900">Tingkat Ketercapaian TP (R / T)</th>
+                            <th rowspan="2" class="py-3 px-3 font-semibold text-center">Aksi</th>
+                        </tr>
+                        <tr class="bg-slate-50 text-slate-600 text-[11px] font-semibold border-b border-slate-200 text-center">
+                            <th class="py-2 px-2 border-r border-slate-200">Praktek</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Formatif</th>
+                            <th class="py-2 px-2 border-r border-slate-200 bg-indigo-50/60 text-indigo-800">Rata2 TP1</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Praktek</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Formatif</th>
+                            <th class="py-2 px-2 border-r border-slate-200 bg-indigo-50/40 text-indigo-800">Rata2 TP2</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Praktek</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Formatif</th>
+                            <th class="py-2 px-2 border-r border-slate-200 bg-indigo-50/60 text-indigo-800">Rata2 TP3</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Praktek</th>
+                            <th class="py-2 px-2 border-r border-slate-200">Formatif</th>
+                            <th class="py-2 px-2 border-r border-slate-200 bg-indigo-50/40 text-indigo-800">Rata2 TP4</th>
+                            <th class="py-2 px-2.5 border-r border-slate-200">TP 1</th>
+                            <th class="py-2 px-2.5 border-r border-slate-200">TP 2</th>
+                            <th class="py-2 px-2.5 border-r border-slate-200">TP 3</th>
+                            <th class="py-2 px-2.5 border-r border-slate-200">TP 4</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-200 text-sm">
+                        <!-- Baris data diisi secara dinamis oleh JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Tabel -->
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+                <div id="showing-info">Menampilkan 0 dari 0 siswa</div>
+                <div>Terintegrasi dengan Sistem Absensi Sekolah • Pembaruan Otomatis</div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. SIMULASI DATABASE ABSENSI TERINTEGRASI (Mock Database)
+        // =========================================================================
+        // Data S (Sakit -5%), I (Izin -10%), A (Alpha -15%)
+        let attendanceDatabase = {
+            "2024001": { nisn: "0081234501", nama: "Ahmad Fauzan Pratama", kelas: "X-IPA-1", jk: "L", sakit: 0, izin: 0, alpha: 0 },
+            "2024002": { nisn: "0081234502", nama: "Bunga Citra Lestari", kelas: "X-IPA-1", jk: "P", sakit: 1, izin: 0, alpha: 0 },
+            "2024003": { nisn: "0081234503", nama: "Candra Wijaya Kusuma", kelas: "X-IPA-1", jk: "L", sakit: 0, izin: 1, alpha: 1 },
+            "2024004": { nisn: "0081234504", nama: "Dina Marlina Putri", kelas: "X-IPA-1", jk: "P", sakit: 0, izin: 0, alpha: 0 },
+            "2024005": { nisn: "0081234505", nama: "Eko Saputra", kelas: "X-IPA-2", jk: "L", sakit: 1, izin: 1, alpha: 0 },
+            "2024006": { nisn: "0081234506", nama: "Fitriani Rahmawati", kelas: "X-IPA-2", jk: "P", sakit: 0, izin: 0, alpha: 0 },
+            "2024007": { nisn: "0081234507", nama: "Galih Rakasiwi", kelas: "X-IPA-2", jk: "L", sakit: 1, izin: 0, alpha: 1 },
+            "2024008": { nisn: "0081234508", nama: "Hana Pertiwi", kelas: "X-IPA-2", jk: "P", sakit: 1, izin: 0, alpha: 0 },
+            "2024009": { nisn: "0081234509", nama: "Irfan Hakim", kelas: "X-IPA-3", jk: "L", sakit: 0, izin: 0, alpha: 0 },
+            "2024010": { nisn: "0081234510", nama: "Jasmine Nur Azizah", kelas: "X-IPA-3", jk: "P", sakit: 0, izin: 1, alpha: 0 }
+        };
+
+        // Data nilai mentah per TP dibagi menjadi Praktek (p) dan Formatif (f)
+        const defaultRawGrades = [
+            { nis: "2024001", nisn: "0081234501", nama: "Ahmad Fauzan Pratama", kelas: "X-IPA-1", jk: "L", tp1_p: 84, tp1_f: 80, tp2_p: 90, tp2_f: 86, tp3_p: 78, tp3_f: 80, tp4_p: 92, tp4_f: 90, sas: 84 },
+            { nis: "2024002", nisn: "0081234502", nama: "Bunga Citra Lestari", kelas: "X-IPA-1", jk: "P", tp1_p: 86, tp1_f: 84, tp2_p: 82, tp2_f: 78, tp3_p: 94, tp3_f: 90, tp4_p: 88, tp4_f: 84, sas: 85 },
+            { nis: "2024003", nisn: "0081234503", nama: "Candra Wijaya Kusuma", kelas: "X-IPA-1", jk: "L", tp1_p: 88, tp1_f: 84, tp2_p: 90, tp2_f: 86, tp3_p: 85, tp3_f: 83, tp4_p: 84, tp4_f: 80, sas: 85 },
+            { nis: "2024004", nisn: "0081234504", nama: "Dina Marlina Putri", kelas: "X-IPA-1", jk: "P", tp1_p: 80, tp1_f: 76, tp2_p: 85, tp2_f: 83, tp3_p: 90, tp3_f: 88, tp4_p: 95, tp4_f: 93, sas: 82 },
+            { nis: "2024005", nisn: "0081234505", nama: "Eko Saputra", kelas: "X-IPA-2", jk: "L", tp1_p: 76, tp1_f: 74, tp2_p: 82, tp2_f: 80, tp3_p: 74, tp3_f: 70, tp4_p: 86, tp4_f: 84, sas: 78 },
+            { nis: "2024006", nisn: "0081234506", nama: "Fitriani Rahmawati", kelas: "X-IPA-2", jk: "P", tp1_p: 92, tp1_f: 88, tp2_p: 95, tp2_f: 93, tp3_p: 89, tp3_f: 87, tp4_p: 97, tp4_f: 95, sas: 91 },
+            { nis: "2024007", nisn: "0081234507", nama: "Galih Rakasiwi", kelas: "X-IPA-2", jk: "L", tp1_p: 82, tp1_f: 78, tp2_p: 76, tp2_f: 74, tp3_p: 84, tp3_f: 80, tp4_p: 80, tp4_f: 76, sas: 80 },
+            { nis: "2024008", nisn: "0081234508", nama: "Hana Pertiwi", kelas: "X-IPA-2", jk: "P", tp1_p: 90, tp1_f: 86, tp2_p: 86, tp2_f: 84, tp3_p: 92, tp3_f: 90, tp4_p: 85, tp4_f: 83, sas: 87 },
+            { nis: "2024009", nisn: "0081234509", nama: "Irfan Hakim", kelas: "X-IPA-3", jk: "L", tp1_p: 82, tp1_f: 80, tp2_p: 80, tp2_f: 78, tp3_p: 88, tp3_f: 84, tp4_p: 92, tp4_f: 88, sas: 83 },
+            { nis: "2024010", nisn: "0081234510", nama: "Jasmine Nur Azizah", kelas: "X-IPA-3", jk: "P", tp1_p: 85, tp1_f: 83, tp2_p: 91, tp2_f: 89, tp3_p: 80, tp3_f: 76, tp4_p: 88, tp4_f: 86, sas: 82 }
+        ];
+
+        let rawStudents = JSON.parse(JSON.stringify(defaultRawGrades));
+        let processedStudents = [];
+        let filteredStudents = [];
+        let gradeChartInstance = null;
+        let tpChartInstance = null;
+
+        // =========================================================================
+        // 2. LOGIKA FORMULA KONVERSI & TINGKAT KETERCAPAIAN TP (R & T)
+        // =========================================================================
+        function calculateStudentMetrics(student) {
+            const wTp = parseFloat(document.getElementById('weight-tp').value) / 100;
+            const wSas = parseFloat(document.getElementById('weight-sas').value) / 100;
+            const wAtt = parseFloat(document.getElementById('weight-att').value) / 100;
+            const maxDays = parseInt(document.getElementById('max-days').value) || 100;
+
+            // 1. Integrasi Data Absensi & Pemotongan Bobot (Sakit: -5%, Izin: -10%, Alpha: -15%)
+            const dbRecord = attendanceDatabase[student.nis];
+            const sakit = student.sakit !== undefined ? Number(student.sakit) : (dbRecord ? dbRecord.sakit : 0);
+            const izin = student.izin !== undefined ? Number(student.izin) : (dbRecord ? dbRecord.izin : 0);
+            const alpha = student.alpha !== undefined ? Number(student.alpha) : (dbRecord ? dbRecord.alpha : 0);
+            
+            const totalAbsent = sakit + izin + alpha;
+            const totalHadir = Math.max(0, maxDays - totalAbsent);
+            const detailAbsensi = { hadir: totalHadir, sakit, izin, alpha };
+
+            // Hitung potongan persentase kehadiran berdasarkan aturan:
+            // Sakit dipotong 5%, Izin dipotong 10%, Alpha dipotong 15%
+            const potonganSakit = sakit * 5;
+            const potonganIzin = izin * 10;
+            const potonganAlpha = alpha * 15;
+            const totalPotongan = potonganSakit + potonganIzin + potonganAlpha;
+
+            // Bobot Skor Kehadiran (0% - 100%)
+            const attPercentage = Math.min(100, Math.max(0, 100 - totalPotongan));
+            const attMultiplier = attPercentage / 100;
+
+            // Helper: Jika nilai kosong atau <= 0, sesuaikan proporsional dengan kehadiran (rentang 40 - 80)
+            // Khusus jika Alpha > 2, nilai kosong/susulan langsung dikunci pada batas terendah (40)
+            const sanitizeScore = (val) => {
+                const num = Number(val);
+                if (!val || isNaN(num) || num <= 0) {
+                    if (alpha > 2) return 40;
+                    return Math.round(40 + (attMultiplier * 40));
+                }
+                return num;
+            };
+
+            // 2. Nilai Praktek & Formatif masing-masing dikalikan kehadiran & dibulatkan (bilangan bulat)
+            const rawTp1_p = sanitizeScore(student.tp1_p);
+            const rawTp1_f = sanitizeScore(student.tp1_f);
+            const rawTp2_p = sanitizeScore(student.tp2_p);
+            const rawTp2_f = sanitizeScore(student.tp2_f);
+            const rawTp3_p = sanitizeScore(student.tp3_p);
+            const rawTp3_f = sanitizeScore(student.tp3_f);
+            const rawTp4_p = sanitizeScore(student.tp4_p);
+            const rawTp4_f = sanitizeScore(student.tp4_f);
+
+            const tp1_p = Math.round(rawTp1_p * attMultiplier);
+            const tp1_f = Math.round(rawTp1_f * attMultiplier);
+            const tp2_p = Math.round(rawTp2_p * attMultiplier);
+            const tp2_f = Math.round(rawTp2_f * attMultiplier);
+            const tp3_p = Math.round(rawTp3_p * attMultiplier);
+            const tp3_f = Math.round(rawTp3_f * attMultiplier);
+            const tp4_p = Math.round(rawTp4_p * attMultiplier);
+            const tp4_f = Math.round(rawTp4_f * attMultiplier);
+
+            // Rata-rata per TP dibulatkan menjadi bilangan bulat
+            const tp1 = Math.round((tp1_p + tp1_f) / 2);
+            const tp2 = Math.round((tp2_p + tp2_f) / 2);
+            const tp3 = Math.round((tp3_p + tp3_f) / 2);
+            const tp4 = Math.round((tp4_p + tp4_f) / 2);
+
+            const tps = [tp1, tp2, tp3, tp4];
+            const rawTps = [
+                (rawTp1_p + rawTp1_f) / 2,
+                (rawTp2_p + rawTp2_f) / 2,
+                (rawTp3_p + rawTp3_f) / 2,
+                (rawTp4_p + rawTp4_f) / 2
+            ];
+
+            const avgTp = Math.round(tps.reduce((a, b) => a + b, 0) / 4);
+            const rawAvgTp = rawTps.reduce((a, b) => a + b, 0) / 4;
+            const sas = Math.round(sanitizeScore(student.sas));
+
+            // 3. Nilai Akademik Murni (Rata-rata dari Rata2 TP murni dan Nilai SAS)
+            const pureAcademicScore = Math.round((rawAvgTp + sas) / 2);
+
+            // 4. Formula Nilai Rapor Akhir: (Rata2 TP Terkonversi + Nilai SAS) / 2, dibulatkan penuh
+            const baseAverageScore = (avgTp + sas) / 2;
+            const diligenceBonus = (attPercentage === 100) ? 3 : 0;
+            
+            let nilaiRapor = Math.round(Math.min(100, Math.max(40, baseAverageScore + diligenceBonus)));
+            
+            // Jika Alpha > 2 (walau sudah menyusul), batasi maksimal sementara di kelompok bawah (maks 65)
+            if (alpha > 2) {
+                nilaiRapor = Math.min(nilaiRapor, 65);
+            }
+
+            const selisihKonversi = nilaiRapor - pureAcademicScore;
+
+            // 5. Tingkat Ketercapaian TP (R dan T di antara keempat TP)
+            const minTp = Math.min(...tps);
+            const maxTp = Math.max(...tps);
+
+            const statusTP = tps.map(val => {
+                if (minTp === maxTp) return 'T';
+                if (val === minTp) return 'R';
+                if (val === maxTp) return 'T';
+                return '-';
+            });
+
+            return {
+                ...student,
+                tp1_p, tp1_f, tp2_p, tp2_f, tp3_p, tp3_f, tp4_p, tp4_f,
+                rawTp1_p, rawTp1_f, rawTp2_p, rawTp2_f, rawTp3_p, rawTp3_f, rawTp4_p, rawTp4_f,
+                tp1, tp2, tp3, tp4,
+                rawTp1: Math.round(rawTps[0]),
+                rawTp2: Math.round(rawTps[1]),
+                rawTp3: Math.round(rawTps[2]),
+                rawTp4: Math.round(rawTps[3]),
+                totalHadir,
+                maxDays,
+                attPercentage: Math.round(attPercentage),
+                attMultiplier,
+                totalPotongan,
+                potonganDetail: { potonganSakit, potonganIzin, potonganAlpha },
+                detailAbsensi,
+                avgTp,
+                rawAvgTp: Math.round(rawAvgTp),
+                sas,
+                pureAcademicScore,
+                nilaiRapor,
+                selisihKonversi,
+                diligenceBonus,
+                statusTP,
+                minTp,
+                maxTp
+            };
+        }
+
+        function recalculateAll() {
+            processedStudents = rawStudents.map(calculateStudentMetrics);
+
+            // 1. Cari batas nilai rapor untuk masing-masing kategori kehadiran
+            const absentScores = processedStudents
+                .filter(s => s.attPercentage < 100)
+                .map(s => s.nilaiRapor);
+            const maxAbsentScore = absentScores.length > 0 ? Math.max(...absentScores) : 0;
+
+            const alphaScores = processedStudents
+                .filter(s => s.detailAbsensi.alpha > 0)
+                .map(s => s.nilaiRapor);
+            const maxAlphaScore = alphaScores.length > 0 ? Math.max(...alphaScores) : 0;
+
+            // Cari nilai terendah dari siswa yang bukan kategori Alpha > 2
+            const nonHeavyAlphaScores = processedStudents
+                .filter(s => s.detailAbsensi.alpha <= 2)
+                .map(s => s.nilaiRapor);
+            const minNonHeavyAlphaScore = nonHeavyAlphaScores.length > 0 ? Math.min(...nonHeavyAlphaScores) : 70;
+
+            // 2. Terapkan penyesuaian berjenjang (Full Hadir > Tanpa Alpha > Alpha 1-2 > Alpha > 2)
+            processedStudents = processedStudents.map(s => {
+                let adjustedRapor = s.nilaiRapor;
+                const alphaCount = s.detailAbsensi.alpha;
+
+                // Aturan Khusus: Siswa dengan Alpha > 2 (walau susulan) wajib mendapat nilai paling rendah
+                if (alphaCount > 2) {
+                    const ceilingHeavyAlpha = Math.max(40, minNonHeavyAlphaScore - 2);
+                    if (adjustedRapor >= minNonHeavyAlphaScore) {
+                        adjustedRapor = ceilingHeavyAlpha;
+                    }
+                    // Semakin banyak alpha di atas 2, nilai semakin turun bertahap hingga batas minimal 40
+                    adjustedRapor = Math.max(40, adjustedRapor - ((alphaCount - 3) * 2));
+                } else if (s.attPercentage === 100) {
+                    // Siswa kehadiran 100% (Full) tidak boleh lebih kecil dari siswa yang pernah absen
+                    if (maxAbsentScore > 0 && adjustedRapor <= maxAbsentScore) {
+                        adjustedRapor = Math.min(100, maxAbsentScore + 2);
+                    }
+                } else if (alphaCount === 0 && s.attPercentage < 100) {
+                    // Siswa sakit/izin (tanpa alpha) tidak boleh lebih rendah dari siswa yang punya alpha
+                    if (maxAlphaScore > 0 && adjustedRapor <= maxAlphaScore) {
+                        adjustedRapor = Math.min(100, maxAlphaScore + 1);
+                    }
+                }
+
+                return {
+                    ...s,
+                    nilaiRapor: Math.round(adjustedRapor),
+                    selisihKonversi: Math.round(adjustedRapor) - s.pureAcademicScore
+                };
+            });
+
+            updateClassFilterOptions();
+            filterTable();
+            updateDashboardKPIs();
+            updateCharts();
+        }
+
+        // =========================================================================
+        // 3. PENGATURAN BOBOT INTERAKTIF (AUTO-BALANCE 100%)
+        // =========================================================================
+        function updateWeights(changedSlider) {
+            let tp = parseInt(document.getElementById('weight-tp').value);
+            let sas = parseInt(document.getElementById('weight-sas').value);
+            let att = parseInt(document.getElementById('weight-att').value);
+
+            // Menjaga total bobot selalu 100% secara otomatis
+            let diff = (tp + sas + att) - 100;
+            if (diff !== 0) {
+                if (changedSlider === 'tp') {
+                    sas = Math.max(10, Math.min(80, sas - diff));
+                    att = 100 - tp - sas;
+                } else if (changedSlider === 'sas') {
+                    tp = Math.max(10, Math.min(80, tp - diff));
+                    att = 100 - tp - sas;
+                } else if (changedSlider === 'att') {
+                    tp = Math.max(10, Math.min(80, tp - Math.round(diff / 2)));
+                    sas = 100 - tp - att;
+                }
+            }
+
+            // Koreksi batas aman
+            if (att < 0) { att = 0; sas = 100 - tp; }
+            if (sas < 10) { sas = 10; tp = 100 - sas - att; }
+
+            document.getElementById('weight-tp').value = tp;
+            document.getElementById('weight-sas').value = sas;
+            document.getElementById('weight-att').value = att;
+
+            document.getElementById('val-w-tp').textContent = tp + '%';
+            document.getElementById('val-w-sas').textContent = sas + '%';
+            document.getElementById('val-w-att').textContent = att + '%';
+
+            document.getElementById('formula-preview').textContent = 
+                `Rapor = Round((Rata2_TP + Nilai_SAS) / 2) | Kosong = 40 + (Hadir% × 40) | Alpha > 2 = Nilai Terendah`;
+
+            recalculateAll();
+        }
+
+        // =========================================================================
+        // 4. RENDER TABEL & FILTERING
+        // =========================================================================
+        function updateClassFilterOptions() {
+            const select = document.getElementById('filter-class');
+            const currentVal = select.value;
+            const classes = [...new Set(processedStudents.map(s => s.kelas))].sort();
+            
+            select.innerHTML = '<option value="ALL">Semua Kelas</option>';
+            classes.forEach(cls => {
+                const opt = document.createElement('option');
+                opt.value = cls;
+                opt.textContent = `Kelas ${cls}`;
+                select.appendChild(opt);
+            });
+            if (classes.includes(currentVal)) select.value = currentVal;
+        }
+
+        function filterTable() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const clsFilter = document.getElementById('filter-class').value;
+            const attFilter = document.getElementById('filter-attendance').value;
+
+            filteredStudents = processedStudents.filter(s => {
+                const matchSearch = s.nama.toLowerCase().includes(query) || 
+                                    s.nis.toLowerCase().includes(query) || 
+                                    s.nisn.toLowerCase().includes(query);
+                const matchClass = clsFilter === 'ALL' || s.kelas === clsFilter;
+                const matchAtt = attFilter === 'ALL' || 
+                                 (attFilter === 'PERFECT' && s.attPercentage === 100) ||
+                                 (attFilter === 'ABSENT' && s.attPercentage < 100);
+                return matchSearch && matchClass && matchAtt;
+            });
+
+            renderTable();
+        }
+
+        function renderBadgeTP(status) {
+            if (status === 'R') {
+                return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200" title="Paling Kecil (Rendah)">R</span>`;
+            }
+            if (status === 'T') {
+                return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200" title="Paling Besar (Tinggi)">T</span>`;
+            }
+            return `<span class="text-slate-300 font-medium">-</span>`;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            if (filteredStudents.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="27" class="py-10 text-center text-slate-400">
+                            Tidak ada data siswa yang sesuai dengan kriteria pencarian.
+                        </td>
+                    </tr>`;
+                document.getElementById('showing-info').textContent = `Menampilkan 0 dari ${processedStudents.length} siswa`;
+                return;
+            }
+
+            filteredStudents.forEach((s, idx) => {
+                const isPerfect = s.attPercentage === 100;
+                const diffSign = s.selisihKonversi >= 0 ? '+' : '';
+                const diffColor = s.selisihKonversi >= 0 ? 'text-emerald-600' : 'text-rose-600';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-indigo-50/40 transition cursor-pointer group';
+                tr.onclick = (e) => {
+                    if (!e.target.closest('button')) openStudentModal(s.nis);
+                };
+
+                tr.innerHTML = `
+                    <td class="py-3 px-3 text-center text-slate-500 border-r border-slate-100 font-medium">${idx + 1}</td>
+                    <td class="py-3 px-3 font-mono text-xs text-slate-600 border-r border-slate-100">${s.nis}</td>
+                    <td class="py-3 px-3 font-mono text-xs text-slate-500 border-r border-slate-100">${s.nisn}</td>
+                    <td class="py-3 px-4 font-medium text-slate-900 border-r border-slate-100 group-hover:text-indigo-600 transition">
+                        ${s.nama}
+                    </td>
+                    <td class="py-3 px-3 text-center text-xs font-semibold text-slate-600 border-r border-slate-100">
+                        <span class="px-2 py-0.5 bg-slate-100 rounded-md">${s.kelas}</span>
+                    </td>
+                    <td class="py-3 px-3 text-center text-slate-600 border-r border-slate-100">${s.jk}</td>
+                    <td class="py-3 px-3 text-center border-r border-slate-100 bg-emerald-50/30">
+                        <div class="font-bold text-xs ${isPerfect ? 'text-emerald-700' : 'text-amber-700'}">
+                            Bobot: ${s.attPercentage}%
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">
+                            H:${s.totalHadir} | S:${s.detailAbsensi.sakit} I:${s.detailAbsensi.izin} A:${s.detailAbsensi.alpha}
+                        </div>
+                    </td>
+                    <!-- TP 1: Praktek, Formatif, Rata2 TP 1 -->
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp1_p} × ${s.attPercentage}%">${s.tp1_p}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp1_f} × ${s.attPercentage}%">${s.tp1_f}</td>
+                    <td class="py-3 px-2.5 text-center border-r border-slate-200 bg-indigo-50/40 font-bold ${s.statusTP[0] === 'R' ? 'text-rose-600' : s.statusTP[0] === 'T' ? 'text-emerald-600' : 'text-indigo-800'}" title="Rata-rata TP 1 (Bulat)">
+                        ${s.tp1}
+                    </td>
+                    <!-- TP 2: Praktek, Formatif, Rata2 TP 2 -->
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp2_p} × ${s.attPercentage}%">${s.tp2_p}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp2_f} × ${s.attPercentage}%">${s.tp2_f}</td>
+                    <td class="py-3 px-2.5 text-center border-r border-slate-200 bg-indigo-50/20 font-bold ${s.statusTP[1] === 'R' ? 'text-rose-600' : s.statusTP[1] === 'T' ? 'text-emerald-600' : 'text-indigo-800'}" title="Rata-rata TP 2 (Bulat)">
+                        ${s.tp2}
+                    </td>
+                    <!-- TP 3: Praktek, Formatif, Rata2 TP 3 -->
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp3_p} × ${s.attPercentage}%">${s.tp3_p}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp3_f} × ${s.attPercentage}%">${s.tp3_f}</td>
+                    <td class="py-3 px-2.5 text-center border-r border-slate-200 bg-indigo-50/40 font-bold ${s.statusTP[2] === 'R' ? 'text-rose-600' : s.statusTP[2] === 'T' ? 'text-emerald-600' : 'text-indigo-800'}" title="Rata-rata TP 3 (Bulat)">
+                        ${s.tp3}
+                    </td>
+                    <!-- TP 4: Praktek, Formatif, Rata2 TP 4 -->
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp4_p} × ${s.attPercentage}%">${s.tp4_p}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100 text-slate-700 text-xs font-medium" title="Awal: ${s.rawTp4_f} × ${s.attPercentage}%">${s.tp4_f}</td>
+                    <td class="py-3 px-2.5 text-center border-r border-slate-200 bg-indigo-50/20 font-bold ${s.statusTP[3] === 'R' ? 'text-rose-600' : s.statusTP[3] === 'T' ? 'text-emerald-600' : 'text-indigo-800'}" title="Rata-rata TP 4 (Bulat)">
+                        ${s.tp4}
+                    </td>
+                    <td class="py-3 px-3 text-center font-bold text-slate-800 border-r border-slate-100 bg-slate-50/60">${s.avgTp}</td>
+                    <td class="py-3 px-3 text-center font-semibold text-slate-700 border-r border-slate-100">${s.sas}</td>
+                    <td class="py-3 px-3 text-center border-r border-slate-100 bg-indigo-50/60">
+                        <div class="font-extrabold text-base text-indigo-700">${s.nilaiRapor}</div>
+                        <div class="text-[10px] font-medium ${diffColor}" title="Selisih dari nilai akademik murni (${s.pureAcademicScore})">
+                            (${diffSign}${s.selisihKonversi})
+                        </div>
+                    </td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100">${renderBadgeTP(s.statusTP[0])}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100">${renderBadgeTP(s.statusTP[1])}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100">${renderBadgeTP(s.statusTP[2])}</td>
+                    <td class="py-3 px-2 text-center border-r border-slate-100">${renderBadgeTP(s.statusTP[3])}</td>
+                    <td class="py-3 px-3 text-center">
+                        <button onclick="openStudentModal('${s.nis}')" class="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-lg transition" title="Lihat Rincian & Cetak Rapor">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('showing-info').textContent = `Menampilkan ${filteredStudents.length} dari ${processedStudents.length} siswa`;
+            document.getElementById('total-students-badge').textContent = `${processedStudents.length} Siswa`;
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 5. DASBOR KPI & VISUALISASI GRAFIK (Chart.js)
+        // =========================================================================
+        function updateDashboardKPIs() {
+            if (processedStudents.length === 0) return;
+
+            const total = processedStudents.length;
+            const avgRapor = processedStudents.reduce((acc, s) => acc + s.nilaiRapor, 0) / total;
+            const avgDiff = processedStudents.reduce((acc, s) => acc + s.selisihKonversi, 0) / total;
+            const avgAtt = processedStudents.reduce((acc, s) => acc + s.attPercentage, 0) / total;
+            const perfectCount = processedStudents.filter(s => s.attPercentage === 100).length;
+
+            // Hitung frekuensi R dan T per TP
+            const tCounts = [0, 0, 0, 0];
+            const rCounts = [0, 0, 0, 0];
+            processedStudents.forEach(s => {
+                s.statusTP.forEach((st, i) => {
+                    if (st === 'T') tCounts[i]++;
+                    if (st === 'R') rCounts[i]++;
+                });
+            });
+
+            const maxTIdx = tCounts.indexOf(Math.max(...tCounts));
+            const maxRIdx = rCounts.indexOf(Math.max(...rCounts));
+
+            document.getElementById('kpi-avg-rapor').textContent = Math.round(avgRapor);
+            document.getElementById('kpi-boost-info').textContent = `${avgDiff >= 0 ? '+' : ''}${Math.round(avgDiff)} rata-rata konversi`;
+            document.getElementById('kpi-avg-att').textContent = Math.round(avgAtt) + '%';
+            document.getElementById('kpi-perfect-att').textContent = `${perfectCount} dari ${total} siswa hadir 100%`;
+            document.getElementById('kpi-top-tp').textContent = `TP ${maxTIdx + 1} (${tCounts[maxTIdx]} siswa)`;
+            document.getElementById('kpi-low-tp').textContent = `TP ${maxRIdx + 1} (${rCounts[maxRIdx]} siswa)`;
+        }
+
+        function updateCharts() {
+            const ctx1 = document.getElementById('gradeComparisonChart').getContext('2d');
+            const ctx2 = document.getElementById('tpDistributionChart').getContext('2d');
+
+            const labels = processedStudents.map(s => s.nama.split(' ')[0]);
+            const pureScores = processedStudents.map(s => s.pureAcademicScore);
+            const raporScores = processedStudents.map(s => s.nilaiRapor);
+
+            if (gradeChartInstance) gradeChartInstance.destroy();
+            gradeChartInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Nilai Akademik Murni (TP + SAS)',
+                            data: pureScores,
+                            backgroundColor: '#cbd5e1',
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Nilai Rapor Akhir (Terkonversi Kehadiran)',
+                            data: raporScores,
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Inter', size: 11 } } }
+                    },
+                    scales: {
+                        y: { min: 50, max: 100, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // Grafik 2: Distribusi Ketercapaian TP (T vs R)
+            const tCounts = [0, 0, 0, 0];
+            const rCounts = [0, 0, 0, 0];
+            processedStudents.forEach(s => {
+                s.statusTP.forEach((st, i) => {
+                    if (st === 'T') tCounts[i]++;
+                    if (st === 'R') rCounts[i]++;
+                });
+            });
+
+            if (tpChartInstance) tpChartInstance.destroy();
+            tpChartInstance = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['TP 1', 'TP 2', 'TP 3', 'TP 4'],
+                    datasets: [
+                        { label: 'Tertinggi (T)', data: tCounts, backgroundColor: '#10b981', borderRadius: 4 },
+                        { label: 'Terendah (R)', data: rCounts, backgroundColor: '#f43f5e', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: { display: true, text: 'Sebaran Ketercapaian TP (R & T)', font: { family: 'Inter', size: 12 } },
+                        legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 11 } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+        }
+
+        function toggleChart() {
+            const wrapper = document.getElementById('chart-wrapper');
+            const btn = document.getElementById('btn-toggle-chart');
+            if (wrapper.classList.contains('hidden')) {
+                wrapper.classList.remove('hidden');
+                btn.textContent = 'Sembunyikan Grafik';
+            } else {
+                wrapper.classList.add('hidden');
+                btn.textContent = 'Tampilkan Grafik';
+            }
+        }
+
+        // =========================================================================
+        // 6. MODAL LAPORAN RINGKASAN & TRANSPARANSI NILAI PER SISWA
+        // =========================================================================
+        function openStudentModal(nis) {
+            const s = processedStudents.find(st => st.nis === nis);
+            if (!s) return;
+
+            const wTp = parseFloat(document.getElementById('weight-tp').value);
+            const wSas = parseFloat(document.getElementById('weight-sas').value);
+            const wAtt = parseFloat(document.getElementById('weight-att').value);
+
+            const highestTPList = s.statusTP.map((st, idx) => st === 'T' ? `TP ${idx+1} (${s['tp'+(idx+1)]})` : null).filter(Boolean).join(', ');
+            const lowestTPList = s.statusTP.map((st, idx) => st === 'R' ? `TP ${idx+1} (${s['tp'+(idx+1)]})` : null).filter(Boolean).join(', ');
+
+            const content = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-xs font-semibold px-2.5 py-0.5 bg-indigo-100 text-indigo-700 rounded-md">${s.kelas}</span>
+                        <h4 class="text-lg font-bold text-slate-900 mt-1">${s.nama}</h4>
+                        <p class="text-xs text-slate-500 font-mono">NIS: ${s.nis} | NISN: ${s.nisn} | JK: ${s.jk === 'L' ? 'Laki-laki' : 'Perempuan'}</p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <p class="text-xs text-slate-500">Nilai Rapor Akhir (Bulat)</p>
+                        <div class="text-3xl font-extrabold text-indigo-600">${s.nilaiRapor}</div>
+                        <span class="text-xs font-medium ${s.selisihKonversi >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${s.selisihKonversi >= 0 ? '+' : ''}${s.selisihKonversi} dari nilai murni (${s.pureAcademicScore})
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Rincian Integrasi Absensi & Pemotongan Bobot -->
+                <div>
+                    <h5 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Integrasi Kehadiran & Pemotongan Bobot</h5>
+                    <div class="grid grid-cols-4 gap-2 text-center">
+                        <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <div class="text-lg font-bold text-emerald-700">${s.attPercentage}%</div>
+                            <div class="text-[11px] text-emerald-600">Bobot Hadir (${s.totalHadir} hr)</div>
+                        </div>
+                        <div class="p-2.5 bg-amber-50 border border-amber-200 rounded-xl">
+                            <div class="text-lg font-bold text-amber-700">${s.detailAbsensi.sakit} <span class="text-xs font-normal">(-${s.potonganDetail.potonganSakit}%)</span></div>
+                            <div class="text-[11px] text-amber-600">Sakit (-5%/hr)</div>
+                        </div>
+                        <div class="p-2.5 bg-orange-50 border border-orange-200 rounded-xl">
+                            <div class="text-lg font-bold text-orange-700">${s.detailAbsensi.izin} <span class="text-xs font-normal">(-${s.potonganDetail.potonganIzin}%)</span></div>
+                            <div class="text-[11px] text-orange-600">Izin (-10%/hr)</div>
+                        </div>
+                        <div class="p-2.5 bg-rose-50 border border-rose-200 rounded-xl">
+                            <div class="text-lg font-bold text-rose-700">${s.detailAbsensi.alpha} <span class="text-xs font-normal">(-${s.potonganDetail.potonganAlpha}%)</span></div>
+                            <div class="text-[11px] text-rose-600">Alpha (-15%/hr)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rincian Nilai TP (Praktek & Formatif x Kehadiran) -->
+                <div>
+                    <h5 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">2. Rincian TP (Praktek & Formatif × Bobot Kehadiran ${s.attPercentage}%, Kosong: 40–80)</h5>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        ${[1, 2, 3, 4].map(i => `
+                            <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                                <div class="font-bold text-slate-800 flex justify-between">
+                                    <span>TP ${i}</span>
+                                    <span class="text-indigo-600">${s['tp'+i]}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-600 mt-1">Praktek: <b>${s['tp'+i+'_p']}</b> <span class="text-[10px] text-slate-400">(${s['rawTp'+i+'_p']})</span></div>
+                                <div class="text-[11px] text-slate-600">Formatif: <b>${s['tp'+i+'_f']}</b> <span class="text-[10px] text-slate-400">(${s['rawTp'+i+'_f']})</span></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Transparansi Perhitungan Formula -->
+                <div>
+                    <h5 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">3. Transparansi Formula Nilai Rapor</h5>
+                    <div class="bg-slate-900 text-slate-200 p-4 rounded-xl text-xs space-y-2 font-mono">
+                        <div class="flex justify-between">
+                            <span>• Rata-rata TP (Setelah × Bobot Kehadiran ${s.attPercentage}%):</span>
+                            <span class="text-white font-semibold">${s.avgTp}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>• Nilai Sumatif Akhir Semester (SAS):</span>
+                            <span class="text-white font-semibold">${s.sas}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>• Rata-rata Gabungan ((Rata2 TP + SAS) / 2):</span>
+                            <span class="text-emerald-400 font-semibold">${Math.round((s.avgTp + s.sas) / 2)}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>• Insentif & Proteksi Kehadiran Penuh (100%):</span>
+                            <span class="text-amber-400 font-semibold">+${s.diligenceBonus}</span>
+                        </div>
+                        ${s.detailAbsensi.alpha > 2 ? `
+                        <div class="p-2 bg-rose-950/80 border border-rose-700 rounded-lg text-rose-300 text-[11px]">
+                            ⚠️ <b>Peringatan Alpha &gt; 2 (${s.detailAbsensi.alpha} kali):</b> Nilai akhir dikunci pada kategori terendah sesuai kebijakan kehadiran (meskipun sudah mengikuti susulan).
+                        </div>` : ''}
+                        <div class="border-t border-slate-700 pt-2 flex justify-between text-sm font-bold text-indigo-300">
+                            <span>TOTAL NILAI RAPOR (BULAT):</span>
+                            <span>${s.nilaiRapor}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Evaluasi Ketercapaian TP -->
+                <div>
+                    <h5 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">4. Deskripsi Tingkat Ketercapaian TP (R & T)</h5>
+                    <div class="space-y-2 text-xs">
+                        <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-emerald-900">
+                            <span class="font-bold">Capaian Tertinggi (T) — ${highestTPList}:</span><br>
+                            Peserta didik menunjukkan penguasaan yang sangat baik dan menonjol pada tujuan pembelajaran tersebut.
+                        </div>
+                        <div class="p-3 bg-rose-50/70 border border-rose-200 rounded-xl text-rose-900">
+                            <span class="font-bold">Capaian Terendah (R) — ${lowestTPList}:</span><br>
+                            Peserta didik memerlukan penguatan dan pendampingan lebih lanjut pada tujuan pembelajaran tersebut.
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('modal-content').innerHTML = content;
+            document.getElementById('btn-export-single-pdf').onclick = () => exportSingleStudentPDF(s);
+            document.getElementById('student-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('student-modal').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // 7. IMPORT EXCEL, INTEGRASI GITHUB & SINKRONISASI DATABASE ABSENSI
+        // =========================================================================
+        function openGithubModal() {
+            document.getElementById('gh-attendance-url').value = localStorage.getItem('sinilai_gh_att_url') || '';
+            document.getElementById('gh-grades-url').value = localStorage.getItem('sinilai_gh_grades_url') || '';
+            document.getElementById('github-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeGithubModal() {
+            document.getElementById('github-modal').classList.add('hidden');
+        }
+
+        function downloadGitHubTemplates() {
+            const sampleAttJson = JSON.stringify(attendanceDatabase, null, 2);
+            const blob = new Blob([sampleAttJson], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'absensi.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File contoh absensi.json untuk repository GitHub berhasil diunduh!', 'success');
+        }
+
+        async function saveAndSyncGitHub() {
+            const attUrl = document.getElementById('gh-attendance-url').value.trim();
+            const gradesUrl = document.getElementById('gh-grades-url').value.trim();
+
+            localStorage.setItem('sinilai_gh_att_url', attUrl);
+            localStorage.setItem('sinilai_gh_grades_url', gradesUrl);
+
+            closeGithubModal();
+            await fetchFromGitHub(true);
+        }
+
+        async function fetchFromGitHub(notify = false) {
+            const attUrl = localStorage.getItem('sinilai_gh_att_url');
+            const gradesUrl = localStorage.getItem('sinilai_gh_grades_url');
+            let syncedAny = false;
+
+            try {
+                if (attUrl) {
+                    const resAtt = await fetch(attUrl + '?t=' + Date.now());
+                    if (resAtt.ok) {
+                        const remoteAtt = await resAtt.json();
+                        attendanceDatabase = { ...attendanceDatabase, ...remoteAtt };
+                        syncedAny = true;
+                    }
+                }
+                if (gradesUrl) {
+                    const resGrades = await fetch(gradesUrl + '?t=' + Date.now());
+                    if (resGrades.ok) {
+                        const remoteGrades = await resGrades.json();
+                        if (Array.isArray(remoteGrades) && remoteGrades.length > 0) {
+                            rawStudents = remoteGrades;
+                            syncedAny = true;
+                        }
+                    }
+                }
+                if (syncedAny) {
+                    document.getElementById('db-status-label').textContent = 'GitHub DB Terhubung';
+                    recalculateAll();
+                    if (notify) showToast('Data berhasil disinkronkan dari Repository GitHub!', 'success');
+                } else if (notify) {
+                    recalculateAll();
+                    showToast('Pengaturan disimpan. Menggunakan database lokal aktif.', 'info');
+                }
+            } catch (err) {
+                console.error(err);
+                if (notify) showToast('Gagal menarik data dari URL GitHub. Pastikan link RAW publik.', 'error');
+            }
+        }
+
+        async function syncAttendanceDB() {
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('animate-spin');
+            
+            await fetchFromGitHub(false);
+            setTimeout(() => {
+                icon.classList.remove('animate-spin');
+                recalculateAll();
+                showToast('Sinkronisasi Database Absensi & GitHub selesai diperbarui!', 'success');
+            }, 500);
+        }
+
+        // PWA App-Like Setup (Manifest Dinamis agar bisa diinstal seperti aplikasi saat dibuka dari GitHub Pages)
+        let deferredPrompt = null;
+        function setupAppMode() {
+            const manifest = {
+                name: "SiNilai Pro - Rapor & Penyesuaian Nilai",
+                short_name: "SiNilai Pro",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#f8fafc",
+                theme_color: "#4f46e5",
+                icons: [
+                    {
+                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3ES%3C/text%3E%3C/svg%3E",
+                        sizes: "512x512",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestUrl;
+            document.head.appendChild(link);
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                document.getElementById('btn-install-app').classList.remove('hidden');
+            });
+        }
+
+        async function installPWAApp() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('btn-install-app').classList.add('hidden');
+            }
+            deferredPrompt = null;
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+                    if (jsonData.length === 0) {
+                        showToast('File Excel kosong atau format tidak sesuai.', 'error');
+                        return;
+                    }
+
+                    const mapped = jsonData.map((row, index) => {
+                        const nis = String(row['NIS'] || row['nis'] || `2024${100 + index}`).trim();
+                        const dbInfo = attendanceDatabase[nis];
+
+                        // Biarkan 0 / kosong apa adanya agar dihitung proporsional terhadap kehadiran (40-80) pada calculateStudentMetrics
+                        const parseRawOrEmpty = (v) => {
+                            if (v === undefined || v === null || String(v).trim() === '') return 0;
+                            const n = Number(v);
+                            return isNaN(n) ? 0 : n;
+                        };
+                        const tp1_p = parseRawOrEmpty(row['TP 1 PRAKTEK'] ?? row['TP1 PRAKTEK'] ?? row['TP 1'] ?? row['TP1']);
+                        const tp1_f = parseRawOrEmpty(row['TP 1 FORMATIF'] ?? row['TP1 FORMATIF'] ?? row['TP 1'] ?? row['TP1']);
+                        const tp2_p = parseRawOrEmpty(row['TP 2 PRAKTEK'] ?? row['TP2 PRAKTEK'] ?? row['TP 2'] ?? row['TP2']);
+                        const tp2_f = parseRawOrEmpty(row['TP 2 FORMATIF'] ?? row['TP2 FORMATIF'] ?? row['TP 2'] ?? row['TP2']);
+                        const tp3_p = parseRawOrEmpty(row['TP 3 PRAKTEK'] ?? row['TP3 PRAKTEK'] ?? row['TP 3'] ?? row['TP3']);
+                        const tp3_f = parseRawOrEmpty(row['TP 3 FORMATIF'] ?? row['TP3 FORMATIF'] ?? row['TP 3'] ?? row['TP3']);
+                        const tp4_p = parseRawOrEmpty(row['TP 4 PRAKTEK'] ?? row['TP4 PRAKTEK'] ?? row['TP 4'] ?? row['TP4']);
+                        const tp4_f = parseRawOrEmpty(row['TP 4 FORMATIF'] ?? row['TP4 FORMATIF'] ?? row['TP 4'] ?? row['TP4']);
+
+                        return {
+                            nis: nis,
+                            nisn: String(row['NISN'] || row['nisn'] || (dbInfo ? dbInfo.nisn : `008999${100 + index}`)),
+                            nama: row['NAMA'] || row['NAMA SISWA'] || row['Nama'] || (dbInfo ? dbInfo.nama : `Siswa ${index + 1}`),
+                            kelas: String(row['KELAS'] || row['Kelas'] || (dbInfo ? dbInfo.kelas : 'X-IPA-1')),
+                            jk: String(row['JENIS KELAMIN'] || row['JK'] || (dbInfo ? dbInfo.jk : 'L')).toUpperCase().slice(0, 1),
+                            tp1_p, tp1_f,
+                            tp2_p, tp2_f,
+                            tp3_p, tp3_f,
+                            tp4_p, tp4_f,
+                            sas: parseRawOrEmpty(row['NILAI SAS'] ?? row['SAS'] ?? row['sas']),
+                            sakit: row['SAKIT'] !== undefined ? Number(row['SAKIT']) : undefined,
+                            izin: row['IZIN'] !== undefined ? Number(row['IZIN']) : undefined,
+                            alpha: row['ALPHA'] !== undefined ? Number(row['ALPHA']) : undefined
+                        };
+                    });
+
+                    rawStudents = mapped;
+                    recalculateAll();
+                    showToast(`Berhasil mengimpor ${mapped.length} data siswa & menyinkronkan absensi!`, 'success');
+                    if (localStorage.getItem('sinilai_gsheet_url')) {
+                        pushToGoogleSheet(true);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal membaca file Excel. Pastikan format kolom benar.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // =========================================================================
+        // INTEGRASI GOOGLE SPREADSHEET (SIMPAN OTOMATIS VIA APPS SCRIPT WEBHOOK)
+        // =========================================================================
+        function openGSheetModal() {
+            document.getElementById('gsheet-webhook-url').value = localStorage.getItem('sinilai_gsheet_url') || '';
+            document.getElementById('gsheet-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeGSheetModal() {
+            document.getElementById('gsheet-modal').classList.add('hidden');
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.getElementById('apps-script-code');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showToast('Kode Google Apps Script berhasil disalin!', 'success');
+        }
+
+        function saveGSheetConfig() {
+            const url = document.getElementById('gsheet-webhook-url').value.trim();
+            localStorage.setItem('sinilai_gsheet_url', url);
+            closeGSheetModal();
+            showToast('URL Google Spreadsheet berhasil disimpan!', 'success');
+        }
+
+        async function pushToGoogleSheet(isAuto = false) {
+            const inputEl = document.getElementById('gsheet-webhook-url');
+            const url = (inputEl && inputEl.value.trim()) || localStorage.getItem('sinilai_gsheet_url');
+
+            if (!url) {
+                openGSheetModal();
+                showToast('Masukkan URL Web App Google Spreadsheet terlebih dahulu.', 'info');
+                return;
+            }
+
+            localStorage.setItem('sinilai_gsheet_url', url);
+            closeGSheetModal();
+
+            const headers = [
+                "No", "NIS", "NISN", "NAMA", "KELAS", "JENIS KELAMIN", "TOTAL KEHADIRAN",
+                "TP1 Praktek", "TP1 Formatif", "Rata2 TP1",
+                "TP2 Praktek", "TP2 Formatif", "Rata2 TP2",
+                "TP3 Praktek", "TP3 Formatif", "Rata2 TP3",
+                "TP4 Praktek", "TP4 Formatif", "Rata2 TP4",
+                "RATA2 TP", "NILAI SAS", "NILAI RAPOT",
+                "Ketercapaian TP1", "Ketercapaian TP2", "Ketercapaian TP3", "Ketercapaian TP4"
+            ];
+
+            const rows = [
+                headers,
+                ...processedStudents.map((s, idx) => [
+                    idx + 1,
+                    s.nis,
+                    s.nisn,
+                    s.nama,
+                    s.kelas,
+                    s.jk,
+                    `${s.attPercentage}% (H:${s.totalHadir}, S:${s.detailAbsensi.sakit}, I:${s.detailAbsensi.izin}, A:${s.detailAbsensi.alpha})`,
+                    s.tp1_p, s.tp1_f, s.tp1,
+                    s.tp2_p, s.tp2_f, s.tp2,
+                    s.tp3_p, s.tp3_f, s.tp3,
+                    s.tp4_p, s.tp4_f, s.tp4,
+                    s.avgTp,
+                    s.sas,
+                    s.nilaiRapor,
+                    s.statusTP[0],
+                    s.statusTP[1],
+                    s.statusTP[2],
+                    s.statusTP[3]
+                ])
+            ];
+
+            try {
+                showToast(isAuto ? 'Menyimpan otomatis ke Google Spreadsheet...' : 'Mengirim data ke Google Spreadsheet...', 'info');
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ rows })
+                });
+                document.getElementById('db-status-label').textContent = 'Spreadsheet Tersinkron';
+                showToast(`Berhasil menyimpan ${processedStudents.length} data siswa ke sheet "Hasil_Rapor"!`, 'success');
+            } catch (error) {
+                console.error(error);
+                showToast('Gagal mengirim ke Google Spreadsheet. Periksa koneksi atau URL Web App.', 'error');
+            }
+        }
+
+        function resetToSampleData() {
+            rawStudents = JSON.parse(JSON.stringify(defaultRawGrades));
+            recalculateAll();
+            showToast('Data contoh berhasil dimuat ulang.', 'info');
+        }
+
+        function downloadTemplateExcel() {
+            const templateData = defaultRawGrades.map(s => {
+                const abs = attendanceDatabase[s.nis] || { sakit: 0, izin: 0, alpha: 0 };
+                return {
+                    "NIS": s.nis,
+                    "NISN": s.nisn,
+                    "NAMA": s.nama,
+                    "KELAS": s.kelas,
+                    "JENIS KELAMIN": s.jk,
+                    "SAKIT": abs.sakit,
+                    "IZIN": abs.izin,
+                    "ALPHA": abs.alpha,
+                    "TP 1 PRAKTEK": s.tp1_p,
+                    "TP 1 FORMATIF": s.tp1_f,
+                    "TP 2 PRAKTEK": s.tp2_p,
+                    "TP 2 FORMATIF": s.tp2_f,
+                    "TP 3 PRAKTEK": s.tp3_p,
+                    "TP 3 FORMATIF": s.tp3_f,
+                    "TP 4 PRAKTEK": s.tp4_p,
+                    "TP 4 FORMATIF": s.tp4_f,
+                    "NILAI SAS": s.sas
+                };
+            });
+
+            const ws = XLSX.utils.json_to_sheet(templateData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Template_Nilai");
+            XLSX.writeFile(wb, "Template_Upload_Nilai_Siswa.xlsx");
+            showToast('Template Excel berhasil diunduh!', 'success');
+        }
+
+        // =========================================================================
+        // 8. EKSPOR OTOMATIS KE EXCEL (.XLSX) & PDF (.PDF)
+        // =========================================================================
+        function exportToExcel() {
+            if (filteredStudents.length === 0) {
+                showToast('Tidak ada data untuk diekspor.', 'error');
+                return;
+            }
+
+            // Struktur Header Bertingkat sesuai format dengan pemisahan Praktek, Formatif, dan Rata2 per TP
+            const headerRow1 = [
+                "No", "NIS", "NISN", "NAMA", "KELAS", "JENIS KELAMIN", "TOTAL KEHADIRAN",
+                "TP 1", "", "",
+                "TP 2", "", "",
+                "TP 3", "", "",
+                "TP 4", "", "",
+                "RATA2 TP", "NILAI SAS", "NILAI RAPOT",
+                "TINGKAT KETERCAPAIAN TP (R / T)", "", "", ""
+            ];
+            const headerRow2 = [
+                "", "", "", "", "", "", "",
+                "Praktek", "Formatif", "Rata2 TP 1",
+                "Praktek", "Formatif", "Rata2 TP 2",
+                "Praktek", "Formatif", "Rata2 TP 3",
+                "Praktek", "Formatif", "Rata2 TP 4",
+                "", "", "",
+                "TP 1", "TP 2", "TP 3", "TP 4"
+            ];
+
+            const rows = filteredStudents.map((s, idx) => [
+                idx + 1,
+                s.nis,
+                s.nisn,
+                s.nama,
+                s.kelas,
+                s.jk,
+                `${s.attPercentage}% (S:${s.detailAbsensi.sakit}, I:${s.detailAbsensi.izin}, A:${s.detailAbsensi.alpha})`,
+                s.tp1_p, s.tp1_f, s.tp1,
+                s.tp2_p, s.tp2_f, s.tp2,
+                s.tp3_p, s.tp3_f, s.tp3,
+                s.tp4_p, s.tp4_f, s.tp4,
+                s.avgTp,
+                s.sas,
+                s.nilaiRapor,
+                s.statusTP[0],
+                s.statusTP[1],
+                s.statusTP[2],
+                s.statusTP[3]
+            ]);
+
+            const wsData = [
+                ["LAPORAN HASIL PENYESUAIAN NILAI MURID BERBASIS KEHADIRAN"],
+                [`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')} | Bobot: TP (${document.getElementById('weight-tp').value}%), SAS (${document.getElementById('weight-sas').value}%), Kehadiran (${document.getElementById('weight-att').value}%)`],
+                [],
+                headerRow1,
+                headerRow2,
+                ...rows
+            ];
+
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+            // Merge cells untuk header bertingkat agar rapi
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 25 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 25 } },
+                { s: { r: 3, c: 0 }, e: { r: 4, c: 0 } },
+                { s: { r: 3, c: 1 }, e: { r: 4, c: 1 } },
+                { s: { r: 3, c: 2 }, e: { r: 4, c: 2 } },
+                { s: { r: 3, c: 3 }, e: { r: 4, c: 3 } },
+                { s: { r: 3, c: 4 }, e: { r: 4, c: 4 } },
+                { s: { r: 3, c: 5 }, e: { r: 4, c: 5 } },
+                { s: { r: 3, c: 6 }, e: { r: 4, c: 6 } },
+                { s: { r: 3, c: 7 }, e: { r: 3, c: 9 } },
+                { s: { r: 3, c: 10 }, e: { r: 3, c: 12 } },
+                { s: { r: 3, c: 13 }, e: { r: 3, c: 15 } },
+                { s: { r: 3, c: 16 }, e: { r: 3, c: 18 } },
+                { s: { r: 3, c: 19 }, e: { r: 4, c: 19 } },
+                { s: { r: 3, c: 20 }, e: { r: 4, c: 20 } },
+                { s: { r: 3, c: 21 }, e: { r: 4, c: 21 } },
+                { s: { r: 3, c: 22 }, e: { r: 3, c: 25 } }
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Laporan_Nilai_Rapor");
+            XLSX.writeFile(wb, `Laporan_Nilai_Rapor_Siswa_${new Date().toISOString().slice(0,10)}.xlsx`);
+            showToast('Laporan Excel (.xlsx) berhasil diekspor!', 'success');
+        }
+
+        function exportToPDF() {
+            if (filteredStudents.length === 0) {
+                showToast('Tidak ada data untuk diekspor.', 'error');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            // Kop Dokumen
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("LAPORAN PENYESUAIAN NILAI RAPOR SISWA BERBASIS KEHADIRAN", 14, 15);
+
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Formula Nilai Rapor: Rata-rata dari (Rata2 TP Terkonversi Kehadiran + Nilai SAS) / 2 | Keterangan TP: R = Paling Kecil, T = Paling Besar`, 14, 21);
+
+            const head = [
+                [
+                    { content: 'No', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'NIS', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'NISN', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'NAMA', rowSpan: 2, styles: { valign: 'middle' } },
+                    { content: 'KELAS', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'JK', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'TOTAL\nHADIR', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'TP 1', colSpan: 3, styles: { halign: 'center' } },
+                    { content: 'TP 2', colSpan: 3, styles: { halign: 'center' } },
+                    { content: 'TP 3', colSpan: 3, styles: { halign: 'center' } },
+                    { content: 'TP 4', colSpan: 3, styles: { halign: 'center' } },
+                    { content: 'RATA2\nTP', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'NILAI\nSAS', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                    { content: 'NILAI\nRAPOT', rowSpan: 2, styles: { halign: 'center', valign: 'middle', fillColor: [67, 56, 202] } },
+                    { content: 'KETERCAPAIAN TP (R / T)', colSpan: 4, styles: { halign: 'center' } }
+                ],
+                [
+                    { content: 'P', styles: { halign: 'center' } },
+                    { content: 'F', styles: { halign: 'center' } },
+                    { content: 'Rata2', styles: { halign: 'center' } },
+                    { content: 'P', styles: { halign: 'center' } },
+                    { content: 'F', styles: { halign: 'center' } },
+                    { content: 'Rata2', styles: { halign: 'center' } },
+                    { content: 'P', styles: { halign: 'center' } },
+                    { content: 'F', styles: { halign: 'center' } },
+                    { content: 'Rata2', styles: { halign: 'center' } },
+                    { content: 'P', styles: { halign: 'center' } },
+                    { content: 'F', styles: { halign: 'center' } },
+                    { content: 'Rata2', styles: { halign: 'center' } },
+                    { content: 'TP1', styles: { halign: 'center' } },
+                    { content: 'TP2', styles: { halign: 'center' } },
+                    { content: 'TP3', styles: { halign: 'center' } },
+                    { content: 'TP4', styles: { halign: 'center' } }
+                ]
+            ];
+
+            const body = filteredStudents.map((s, idx) => [
+                idx + 1,
+                s.nis,
+                s.nisn,
+                s.nama,
+                s.kelas,
+                s.jk,
+                `${s.attPercentage}%`,
+                s.tp1_p, s.tp1_f, s.tp1,
+                s.tp2_p, s.tp2_f, s.tp2,
+                s.tp3_p, s.tp3_f, s.tp3,
+                s.tp4_p, s.tp4_f, s.tp4,
+                s.avgTp,
+                s.sas,
+                s.nilaiRapor,
+                s.statusTP[0],
+                s.statusTP[1],
+                s.statusTP[2],
+                s.statusTP[3]
+            ]);
+
+            doc.autoTable({
+                startY: 26,
+                head: head,
+                body: body,
+                theme: 'grid',
+                styles: { fontSize: 6.5, cellPadding: 1.3, lineColor: [203, 213, 225], lineWidth: 0.1 },
+                headStyles: { fillColor: [51, 65, 85], textColor: 255, fontStyle: 'bold' },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 7 },
+                    1: { halign: 'center', cellWidth: 14 },
+                    2: { halign: 'center', cellWidth: 17 },
+                    3: { cellWidth: 32 },
+                    4: { halign: 'center', cellWidth: 14 },
+                    5: { halign: 'center', cellWidth: 6 },
+                    6: { halign: 'center', cellWidth: 12 },
+                    7: { halign: 'center', cellWidth: 7 },
+                    8: { halign: 'center', cellWidth: 7 },
+                    9: { halign: 'center', cellWidth: 9.5, fontStyle: 'bold' },
+                    10: { halign: 'center', cellWidth: 7 },
+                    11: { halign: 'center', cellWidth: 7 },
+                    12: { halign: 'center', cellWidth: 9.5, fontStyle: 'bold' },
+                    13: { halign: 'center', cellWidth: 7 },
+                    14: { halign: 'center', cellWidth: 7 },
+                    15: { halign: 'center', cellWidth: 9.5, fontStyle: 'bold' },
+                    16: { halign: 'center', cellWidth: 7 },
+                    17: { halign: 'center', cellWidth: 7 },
+                    18: { halign: 'center', cellWidth: 9.5, fontStyle: 'bold' },
+                    19: { halign: 'center', cellWidth: 11, fontStyle: 'bold' },
+                    20: { halign: 'center', cellWidth: 10 },
+                    21: { halign: 'center', cellWidth: 12, fontStyle: 'bold', fillColor: [238, 242, 255], textColor: [67, 56, 202] },
+                    22: { halign: 'center', cellWidth: 7.5, fontStyle: 'bold' },
+                    23: { halign: 'center', cellWidth: 7.5, fontStyle: 'bold' },
+                    24: { halign: 'center', cellWidth: 7.5, fontStyle: 'bold' },
+                    25: { halign: 'center', cellWidth: 7.5, fontStyle: 'bold' }
+                },
+                didParseCell: function(data) {
+                    if (data.section === 'body' && data.column.index >= 22) {
+                        if (data.cell.raw === 'R') data.cell.styles.textColor = [225, 29, 72];
+                        if (data.cell.raw === 'T') data.cell.styles.textColor = [5, 150, 105];
+                    }
+                }
+            });
+
+            doc.save(`Laporan_Nilai_Rapor_Siswa_${new Date().toISOString().slice(0,10)}.pdf`);
+            showToast('Laporan PDF (.pdf) berhasil diekspor!', 'success');
+        }
+
+        function exportSingleStudentPDF(s) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("LAPORAN RINGKASAN CAPAIAN HASIL BELAJAR SISWA", 105, 20, { align: "center" });
+
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Nama Siswa : ${s.nama}`, 20, 35);
+            doc.text(`NIS / NISN  : ${s.nis} / ${s.nisn}`, 20, 41);
+            doc.text(`Kelas / JK   : ${s.kelas} / ${s.jk === 'L' ? 'Laki-laki' : 'Perempuan'}`, 20, 47);
+            doc.text(`Kehadiran   : ${s.totalHadir} dari ${s.maxDays} hari (${s.attPercentage}%)`, 20, 53);
+
+            doc.autoTable({
+                startY: 62,
+                head: [['Komponen Penilaian', 'Nilai', 'Keterangan / Status']],
+                body: [
+                    ['Tujuan Pembelajaran 1 (TP 1)', s.tp1, s.statusTP[0] === 'T' ? 'Tertinggi (T)' : s.statusTP[0] === 'R' ? 'Terendah (R)' : 'Tercapai'],
+                    ['Tujuan Pembelajaran 2 (TP 2)', s.tp2, s.statusTP[1] === 'T' ? 'Tertinggi (T)' : s.statusTP[1] === 'R' ? 'Terendah (R)' : 'Tercapai'],
+                    ['Tujuan Pembelajaran 3 (TP 3)', s.tp3, s.statusTP[2] === 'T' ? 'Tertinggi (T)' : s.statusTP[2] === 'R' ? 'Terendah (R)' : 'Tercapai'],
+                    ['Tujuan Pembelajaran 4 (TP 4)', s.tp4, s.statusTP[3] === 'T' ? 'Tertinggi (T)' : s.statusTP[3] === 'R' ? 'Terendah (R)' : 'Tercapai'],
+                    ['Rata-rata Nilai TP', s.avgTp, 'Rata-rata TP 1 - TP 4'],
+                    ['Sumatif Akhir Semester (SAS)', s.sas, 'Ujian Akhir Semester'],
+                    ['NILAI RAPOR AKHIR (TERKONVERSI)', s.nilaiRapor, `Penyesuaian Kehadiran (${s.selisihKonversi >= 0 ? '+' : ''}${s.selisihKonversi})`]
+                ],
+                theme: 'grid',
+                headStyles: { fillColor: [79, 70, 229] }
+            });
+
+            doc.save(`Rapor_${s.nis}_${s.nama.replace(/\s+/g, '_')}.pdf`);
+            showToast(`Rapor PDF untuk ${s.nama} berhasil diunduh!`, 'success');
+        }
+
+        // =========================================================================
+        // 9. TOAST NOTIFICATION HELPER
+        // =========================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Inisialisasi saat halaman dimuat
+        window.onload = async function() {
+            lucide.createIcons();
+            setupAppMode();
+            await fetchFromGitHub(false);
+            recalculateAll();
+        };
+    </script>
+</body>
+</html>
